@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>Dijital Dergi - Flipbook</title>
+  <style>
+    body {
+      background: #d8f3dc; /* dış zemin - AÇIK YEŞİL */
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      overflow: hidden;
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+
+    #flipbook {
+      width: 90vw;
+      height: 80vh;
+      max-width: 1000px;
+      max-height: 650px;
+      box-shadow: 0 0 25px rgba(0,0,0,0.15);
+      border-radius: 10px;
+    }
+
+    /* 📗 Sayfa zeminleri artık dış zemin rengiyle aynı */
+    #flipbook .page {
+      background: #d8f3dc; /* RENGİ DEĞİŞTİRİLDİ */
+      border: 1px solid #b7e4c7;
+    }
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    #controls {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255,255,255,0.92);
+      padding: 10px 20px;
+      border-radius: 12px;
+      display: flex;
+      gap: 15px;
+      align-items: center;
+      box-shadow: 0 0 10px rgba(0,0,0,0.15);
+      font-size: 15px;
+    }
+
+    button {
+      background: #2d6a4f;
+      color: white;
+      border: none;
+      padding: 6px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: background 0.2s;
+    }
+
+    button:hover {
+      background: #1b4332;
+    }
+
+    /* Hazırlayan metni için stil */
+    #preparer-info {
+        font-size: 15px; 
+        font-weight: bold; 
+        color: #1b4332; 
+        margin-left: 15px; 
+        padding-left: 15px;
+        border-left: 1px solid #ccc; 
+    }
+
+    #loader {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(255, 255, 255, 0.95);
+      padding: 20px 40px;
+      border-radius: 10px;
+      font-size: 18px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.2);
+    }
+  </style>
+</head>
+<body>
+
+  <div id="loader">Dergi yükleniyor...</div>
+  <div id="flipbook" style="display:none;"></div>
+
+  <div id="controls">
+    <button id="prev">← Önceki</button>
+    <span id="pageNum">1 / 20</span>
+    <button id="next">Sonraki →</button>
+    <button id="fullscreen">⛶ Tam Ekran</button>
+    <span id="preparer-info">Hazırlayan: Vedat YALÇIN</span>
+  </div>
+
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <script src="turn.min.js"></script>
+
+  <script>
+    const totalPages = 20;
+    const flipbook = document.getElementById("flipbook");
+    const loader = document.getElementById("loader");
+
+    // Sayfaları oluştur
+    for (let i = 1; i <= totalPages; i++) {
+      const div = document.createElement("div");
+      div.classList.add("page");
+      div.innerHTML = `<img src="${i}.jpg" alt="Sayfa ${i}">`;
+      flipbook.appendChild(div);
+    }
+
+    // Flipbook başlat
+    window.addEventListener("load", () => {
+      $("#flipbook").show().turn({
+        width: 1000,
+        height: 650,
+        autoCenter: true,
+        display: 'double',
+        duration: 1000,
+        gradients: true,
+        elevation: 50,
+        corners: 'all', 
+        pages: totalPages,
+        when: {
+          turning: function(event, page) {
+            const book = $(this);
+            // Ön ve arka kapak tek sayfa görünümü
+            if (page === 1 || page === totalPages) {
+              book.turn('display', 'single');
+            } else {
+              book.turn('display', 'double');
+            }
+          },
+          turned: function(event, page) {
+            let left = (page % 2 === 0) ? page - 1 : page;
+            let right = left + 1;
+            if (right > totalPages) right = totalPages;
+            if (page === 1 || page === totalPages) {
+              $("#pageNum").text(`${page} / ${totalPages}`);
+            } else {
+              $("#pageNum").text(`${left}-${right} / ${totalPages}`);
+            }
+          }
+        }
+      });
+
+      loader.style.display = "none";
+
+      // ORTADAN TIKLAYARAK ÇEVİRME İŞLEVİ
+      $("#flipbook").click(function(e) {
+        // Tıklama koordinatlarını flipbook'a göre al
+        const offset = $(this).offset();
+        const relativeX = e.pageX - offset.left;
+        const flipbookWidth = $(this).width();
+
+        // Tıklamanın flipbook'un ortasına yakın olup olmadığını kontrol et (%40-%60 aralığı)
+        const centerStart = flipbookWidth * 0.4;
+        const centerEnd = flipbookWidth * 0.6;
+
+        // Tıklama tam ortadaysa, hiçbir şey yapma
+        if (relativeX >= centerStart && relativeX <= centerEnd) {
+          return; 
+        }
+        
+        // Tıklama sol yarıdaysa
+        else if (relativeX < flipbookWidth / 2) {
+          $(this).turn("previous");
+        } 
+        
+        // Tıklama sağ yarıdaysa
+        else {
+          $(this).turn("next");
+        }
+      });
+    });
+
+    // Butonlar
+    $("#prev").click(() => $("#flipbook").turn("previous"));
+    $("#next").click(() => $("#flipbook").turn("next"));
+
+    // Tam ekran
+    const fullscreen = document.getElementById("fullscreen");
+    fullscreen.onclick = () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen();
+        fullscreen.textContent = "⤢ Çık";
+      } else {
+        document.exitFullscreen();
+        fullscreen.textContent = "⛶ Tam Ekran";
+      }
+    };
+
+    // Klavye ok tuşları
+    window.addEventListener("keydown", e => {
+      if (e.key === "ArrowRight") $("#flipbook").turn("next");
+      if (e.key === "ArrowLeft") $("#flipbook").turn("previous");
+    });
+  </script>
+
+</body>
+</html>
